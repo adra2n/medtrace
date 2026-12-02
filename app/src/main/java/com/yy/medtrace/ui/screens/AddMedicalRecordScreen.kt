@@ -307,7 +307,8 @@ fun AddMedicalRecordScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp)
-                .imePadding()
+                // 键盘避让只由 bottomBar 的 imePadding 承担：Scaffold 已把加高后的底栏算进 padding，
+                // 这里再加一次会把滚动视口再扣一个键盘高度，扣成 0 后整块内容区变空白。
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
