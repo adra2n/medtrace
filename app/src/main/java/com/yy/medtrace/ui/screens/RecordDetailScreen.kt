@@ -29,6 +29,7 @@ import com.yy.medtrace.ui.components.MemberAvatar
 import com.yy.medtrace.ui.theme.cardContainerColor
 import com.yy.medtrace.ui.theme.computeAge
 import com.yy.medtrace.ui.theme.memberCardColors
+import com.yy.medtrace.ui.theme.TipCard
 import com.yy.medtrace.viewmodel.RecordDetailViewModel
 import java.time.format.DateTimeFormatter
 
@@ -186,6 +187,14 @@ fun RecordDetailScreen(
                     Text("删除")
                 }
             }
+
+            Spacer(Modifier.height(24.dp))
+
+            // 填充按钮下方留白，给出这条记录的下一步操作引导
+            TipCard(
+                title = "把这些用药记进提醒",
+                text = "用药清单里的药品可以添加为定时提醒，到点会通知你和家人。"
+            )
 
             Spacer(Modifier.height(32.dp))
         }

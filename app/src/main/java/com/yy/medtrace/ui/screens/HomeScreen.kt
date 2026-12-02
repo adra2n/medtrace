@@ -111,40 +111,7 @@ fun HomeScreen(
     val currentMode by userModeStore.currentMode.collectAsState()
     val isElderlyMode = currentMode == UserMode.ELDERLY
 
-    Scaffold(
-        floatingActionButton = {
-            Box {
-                FloatingActionButton(
-                    onClick = { showFabMenu = !showFabMenu },
-                    containerColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.screen_home_fab_add))
-                }
-                DropdownMenu(
-                    expanded = showFabMenu,
-                    onDismissRequest = { showFabMenu = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.screen_home_add_medication)) },
-                        onClick = {
-                            showFabMenu = false
-                            todoInitialCategory = medicationCategory
-                            showAddTodoDialog = true
-                        },
-                        leadingIcon = { Icon(Icons.Filled.Medication, contentDescription = null) }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.screen_home_visit_record)) },
-                        onClick = {
-                            showFabMenu = false
-                            showAddRecordSheet = true
-                        },
-                        leadingIcon = { Icon(Icons.Filled.CameraAlt, contentDescription = null) }
-                    )
-                }
-            }
-        }
-    ) { padding ->
+    Scaffold { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -152,7 +119,7 @@ fun HomeScreen(
                 .statusBarsPadding()
                 .padding(horizontal = if (isElderlyMode) CardPaddingElderly else CardPadding),
             verticalArrangement = Arrangement.spacedBy(if (isElderlyMode) 16.dp else 12.dp),
-            contentPadding = PaddingValues(bottom = 96.dp)
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             // 顶部问候区：日期 + 问候语 + 头像，替代原「医迹」品牌顶栏
             item {
@@ -183,6 +150,40 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
+                    Spacer(Modifier.width(8.dp))
+                    // 添加入口：与记录/提醒页的顶部 + 保持一致，避免 FAB 遮挡卡片
+                    Box {
+                        IconButton(onClick = { showFabMenu = !showFabMenu }) {
+                            Icon(
+                                Icons.Filled.Add,
+                                contentDescription = stringResource(R.string.screen_home_fab_add),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showFabMenu,
+                            onDismissRequest = { showFabMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.screen_home_add_medication)) },
+                                onClick = {
+                                    showFabMenu = false
+                                    todoInitialCategory = medicationCategory
+                                    showAddTodoDialog = true
+                                },
+                                leadingIcon = { Icon(Icons.Filled.Medication, contentDescription = null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.screen_home_visit_record)) },
+                                onClick = {
+                                    showFabMenu = false
+                                    showAddRecordSheet = true
+                                },
+                                leadingIcon = { Icon(Icons.Filled.CameraAlt, contentDescription = null) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(4.dp))
                     Box(
                         modifier = Modifier
                             .size(38.dp)

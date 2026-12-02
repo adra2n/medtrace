@@ -19,8 +19,8 @@ abstract class BaseLlmUseCase(protected val aiServiceManager: AiServiceManager) 
         val service = aiServiceManager.getCurrentService()
         return when {
             service?.model?.isNotBlank() == true -> service.model
-            service?.id == "deepseek" -> "deepseek-chat"
-            service?.id == "mimo" -> "mimo-chat"
+            service?.id == "deepseek" -> "deepseek-flash"
+            service?.id == "mimo" -> "mimo-v2.6-flash"
             else -> "gpt-4o"
         }
     }

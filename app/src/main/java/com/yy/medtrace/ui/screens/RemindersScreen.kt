@@ -399,22 +399,12 @@ private fun QuickAddSection(onAdd: (TodoCategory) -> Unit) {
             .background(cardContainerColor())
             .padding(14.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(17.dp)
-            )
-            Text(
-                text = stringResource(R.string.screen_reminders_quick_add),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        Text(
+            text = stringResource(R.string.screen_reminders_quick_add),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Spacer(Modifier.height(13.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),

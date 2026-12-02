@@ -48,10 +48,12 @@ class AiServiceManager @Inject constructor(
         private const val KEY_CURRENT_SERVICE = "current_service"
         private const val KEY_API_KEY_PREFIX = "api_key_"
 
-        // 内置服务
+        // 内置服务（模型名跟随各家最新官方推荐，2026-12 更新）
         val BUILT_IN_SERVICES = listOf(
-            AiService("deepseek", "DeepSeek", "https://api.deepseek.com", "deepseek-v4-flash-vision-exp", true),
-            AiService("mimo", "Mimo", "https://api.xiaomimimo.com/v1", "mimo-v2.5", true)
+            // 旧名 deepseek-v4-flash-vision-exp 已弃用（临时路由）；deepseek-flash = V4.1-Flash-1017，支持图像
+            AiService("deepseek", "DeepSeek", "https://api.deepseek.com", "deepseek-flash", true),
+            // mimo-v2.5 已于 2026-10-21 下线，官方替换为 mimo-v2.6-flash（全模态高效款）
+            AiService("mimo", "Mimo", "https://api.xiaomimimo.com/v1", "mimo-v2.6-flash", true)
         )
     }
 
