@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,13 +21,14 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 
-// 卡片形状（圆角更大）
-val CardShape = RoundedCornerShape(20.dp)
+// 卡片形状：比旧版收敛一档，配合发丝边框更干净
+val CardShape = RoundedCornerShape(18.dp)
 
-// 卡片阴影（ui.md：统一 0 6px 18px rgba(0,0,0,.08) 的柔和投影）
-val SoftElevation = 8.dp
+// 卡片阴影：从 8dp 降到 2dp，避免多张卡片投影叠加显脏
+val SoftElevation = 2.dp
 
 /**
  * 全应用统一的卡片阴影。
@@ -42,12 +45,10 @@ fun appCardElevation(): CardElevation = CardDefaults.cardElevation(
     draggedElevation = SoftElevation
 )
 
+/** 135° 青绿 → 薄荷 → 靛蓝渐变，用于概览卡与个人档案卡。 */
 val PrimaryGradient: Brush
-    @Composable
-    get() = Brush.verticalGradient(
-        colors = listOf(Primary, PrimaryGradientEnd),
-        startY = 0f,
-        endY = 400f
+    get() = Brush.linearGradient(
+        colors = listOf(PrimaryVivid, PrimaryGradientEnd, AccentBlue)
     )
 
 // 全局间距常量
@@ -103,6 +104,85 @@ fun GradientTopBar(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions
+            )
+        }
+    }
+}
+
+/**
+ * 页面头部：大标题 + 副标题 + 右侧操作。
+ *
+ * UI 改版原型不再使用厚重渐变顶栏，标题随内容一起滚动，所以首页/记录/提醒/我的
+ * 四个页面共用这一个头部，避免每个页面各写一套间距。
+ */
+@Composable
+fun PageHeader(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    titleStyle: TextStyle = MaterialTheme.typography.titleLarge,
+    action: @Composable (() -> Unit)? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = titleStyle,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            subtitle?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        action?.invoke()
+    }
+}
+
+/** 页面底部的浅渐变提示卡（记录小提示 / 时间线说明）。 */
+@Composable
+fun TipCard(
+    title: String,
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(15.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFFEBF7F4), Color(0xFFEEF2FF))))
+            .border(1.dp, Color(0xFFE1ECEA), shape)
+            .padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            Icons.Filled.AutoAwesome,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

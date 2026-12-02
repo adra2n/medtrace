@@ -8,7 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
@@ -16,12 +16,16 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -33,9 +37,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.yy.medtrace.data.model.HealthTodo
 import com.yy.medtrace.data.settings.UserMode
-import com.yy.medtrace.ui.components.EmptyState
 import com.yy.medtrace.ui.components.RepeatType
-import com.yy.medtrace.ui.components.SectionCard
 import com.yy.medtrace.ui.components.SectionHeader
 import com.yy.medtrace.ui.components.TodoCategory
 import com.yy.medtrace.ui.components.TodoEditSheet
@@ -44,8 +46,7 @@ import com.yy.medtrace.ui.components.todoCategoryLabel
 import com.yy.medtrace.ui.theme.AppShapes
 import com.yy.medtrace.ui.theme.CardPadding
 import com.yy.medtrace.ui.theme.CardPaddingElderly
-import com.yy.medtrace.ui.theme.GradientTopBar
-import com.yy.medtrace.ui.theme.appCardElevation
+import com.yy.medtrace.ui.theme.PageHeader
 import com.yy.medtrace.ui.theme.cardContainerColor
 import com.yy.medtrace.viewmodel.RemindersViewModel
 import java.time.LocalDate
@@ -75,27 +76,13 @@ fun RemindersScreen(
     val members = uiState.members
     val todos = uiState.todos
 
-    Scaffold(
-        topBar = {
-            GradientTopBar(
-                title = stringResource(R.string.screen_reminders_title),
-                subtitle = stringResource(R.string.screen_reminders_subtitle),
-                actions = {
-                    IconButton(onClick = {
-                        editingTodo = null
-                        sheetCategory = TodoCategory.MEDICATION
-                        showTodoSheet = true
-                    }) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = stringResource(R.string.screen_reminders_add_reminder),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    fun openSheet(category: TodoCategory) {
+        editingTodo = null
+        sheetCategory = category
+        showTodoSheet = true
+    }
+
+    Scaffold { padding ->
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { viewModel.refresh() },
@@ -106,49 +93,61 @@ fun RemindersScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
+                    .statusBarsPadding()
                     .padding(horizontal = if (isElderlyMode) 24.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(if (isElderlyMode) CardPaddingElderly else CardPadding),
-                contentPadding = PaddingValues(vertical = 12.dp)
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-            // 快速添加 - 长辈版隐藏
-            if (!isElderlyMode) {
-                item {
-                    QuickAddSection(onAdd = { category ->
-                        sheetCategory = category
-                        editingTodo = null
-                        showTodoSheet = true
-                    })
+                item(key = "header") {
+                    PageHeader(
+                        title = stringResource(R.string.screen_reminders_title),
+                        subtitle = stringResource(R.string.screen_reminders_subtitle),
+                        titleStyle = MaterialTheme.typography.titleLarge,
+                        action = {
+                            IconButton(onClick = { openSheet(TodoCategory.MEDICATION) }) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.screen_reminders_add_reminder),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    )
                 }
-            }
 
-            // 全部提醒：直接平铺所有人的提醒（已移除"本周计划"与按类型折叠分组）
-            if (todos.isEmpty()) {
-                item {
-                    EmptyReminders(onAdd = {
-                        editingTodo = null
-                        sheetCategory = TodoCategory.MEDICATION
-                        showTodoSheet = true
-                    })
+                // 快速添加 - 长辈版隐藏
+                if (!isElderlyMode) {
+                    item(key = "quick_add") {
+                        QuickAddSection(onAdd = { openSheet(it) })
+                    }
                 }
-            } else {
-                item(key = "header_all_reminders") {
-                    SectionHeader(
-                        icon = Icons.Default.Notifications,
-                        title = stringResource(R.string.screen_reminders_all_title),
-                        count = todos.size
-                    )
-                }
-                items(todos, key = { "todo_${it.id}" }) { todo ->
-                    ReminderItem(
-                        todo = todo,
-                        onToggle = { viewModel.setTodoDone(todo.id, !todo.done) },
-                        onDelete = { viewModel.deleteTodo(todo) },
-                        onEdit = { editingTodo = todo },
-                        isElderlyMode = isElderlyMode
-                    )
+
+                if (todos.isEmpty()) {
+                    item(key = "empty") {
+                        EmptyReminders(onAdd = { openSheet(TodoCategory.MEDICATION) })
+                    }
+                    item(key = "week_note") {
+                        WeekNote()
+                    }
+                } else {
+                    item(key = "header_all_reminders") {
+                        SectionHeader(
+                            icon = Icons.Default.Notifications,
+                            title = stringResource(R.string.screen_reminders_all_title),
+                            count = todos.size
+                        )
+                    }
+                    items(todos, key = { "todo_${it.id}" }) { todo ->
+                        ReminderItem(
+                            todo = todo,
+                            onToggle = { viewModel.setTodoDone(todo.id, !todo.done) },
+                            onDelete = { viewModel.deleteTodo(todo) },
+                            onEdit = { editingTodo = todo },
+                            isElderlyMode = isElderlyMode
+                        )
+                    }
                 }
             }
-        }
         }
     }
 
@@ -197,15 +196,77 @@ fun RemindersScreen(
     }
 }
 
+/** 空状态压缩为引导卡：图标 + 一句话 + 主按钮。 */
 @Composable
 private fun EmptyReminders(onAdd: () -> Unit) {
-    EmptyState(
-        icon = Icons.Default.DateRange,
-        title = stringResource(R.string.screen_reminders_empty_title),
-        hint = stringResource(R.string.screen_reminders_empty_hint),
-        actionText = stringResource(R.string.screen_reminders_add_reminder),
-        onAction = onAdd
-    )
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(cardContainerColor())
+            .padding(horizontal = 18.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFE6F6F2), Color(0xFFEEF2FF)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.Notifications,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = stringResource(R.string.screen_reminders_empty_title),
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "添加用药、复查或检查提醒，到点会及时通知你和家人",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onAdd) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("添加第一个提醒")
+        }
+    }
+}
+
+@Composable
+private fun WeekNote() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFF0F5FA))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Icon(
+            Icons.Default.Schedule,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = "本周暂无安排。用药提醒默认在当天 08:00 推送，可在设置中调整。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -322,17 +383,50 @@ private fun ReminderItem(
     }
 }
 
+/** 四宫格快速入口：高度比原来的整张卡片少约 40%。 */
 @Composable
 private fun QuickAddSection(onAdd: (TodoCategory) -> Unit) {
-    SectionCard(title = stringResource(R.string.screen_reminders_quick_add)) {
+    val tints = listOf(
+        Color(0xFF0E9F8A) to Color(0xFFE6F6F2), // 用药
+        Color(0xFF4F68D8) to Color(0xFFEBF0FF), // 复查
+        Color(0xFFB97910) to Color(0xFFFFF3DF), // 检查
+        Color(0xFF5B6B77) to Color(0xFFEEF2F5)  // 其他
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(17.dp))
+            .background(cardContainerColor())
+            .padding(14.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                Icons.Default.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(17.dp)
+            )
+            Text(
+                text = stringResource(R.string.screen_reminders_quick_add),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Spacer(Modifier.height(13.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            TodoCategory.entries.forEach { category ->
-                QuickAddChip(
+            TodoCategory.entries.forEachIndexed { index, category ->
+                val (tint, bg) = tints[index % tints.size]
+                QuickAddItem(
                     icon = category.icon,
                     label = todoCategoryLabel(category),
+                    tint = tint,
+                    background = bg,
                     onClick = { onAdd(category) },
                     modifier = Modifier.weight(1f)
                 )
@@ -342,38 +436,41 @@ private fun QuickAddSection(onAdd: (TodoCategory) -> Unit) {
 }
 
 @Composable
-private fun QuickAddChip(
+private fun QuickAddItem(
     icon: ImageVector,
     label: String,
+    tint: Color,
+    background: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    val shape = RoundedCornerShape(12.dp)
+    Column(
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .clickable(onClick = onClick),
-        shape = AppShapes.medium,
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(background),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium
+                tint = tint,
+                modifier = Modifier.size(17.dp)
             )
         }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
-

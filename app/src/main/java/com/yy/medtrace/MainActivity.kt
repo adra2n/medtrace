@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,7 @@ import com.yy.medtrace.ui.screens.MemberDetailScreen
 import com.yy.medtrace.ui.screens.SettingsScreen
 import com.yy.medtrace.ui.screens.RemindersScreen
 import com.yy.medtrace.ui.screens.ProfileScreen
+import com.yy.medtrace.ui.screens.RecordDetailScreen
 import com.yy.medtrace.ui.theme.ChiyaoleTheme
 import com.yy.medtrace.viewmodel.AddMedicalRecordViewModel
 import com.yy.medtrace.viewmodel.FamilyViewModel
@@ -176,9 +178,9 @@ fun MainScreen(
                                 )
                             },
                             selected = selected,
-                            // 胶囊高亮：ui.md 要求选中态有明显底色，而非仅靠图标缩放
+                            // 选中态只靠图标与文字变色，去掉胶囊底色，底部栏更清爽
                             colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                indicatorColor = Color.Transparent,
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -259,6 +261,13 @@ fun MainScreen(
             composable("medical_records") {
                 val viewModel: MedicalRecordViewModel = hiltViewModel()
                 MedicalRecordScreen(viewModel, navController, userModeStore = userModeStore)
+            }
+            composable(
+                "record_detail/{recordId}",
+                arguments = listOf(navArgument("recordId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("recordId")?.toLongOrNull() ?: -1L
+                RecordDetailScreen(navController = navController, recordId = id)
             }
             composable(Screen.Settings.route) {
                 val viewModel: SettingsViewModel = hiltViewModel()

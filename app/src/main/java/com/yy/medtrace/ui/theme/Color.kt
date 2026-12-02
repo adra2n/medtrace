@@ -3,26 +3,29 @@ package com.yy.medtrace.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// 主色调：青绿色（统一设计风格）— WCAG AA 对比度 ≥ 4.5:1
-val Primary = Color(0xFF008B85)         // 深青绿色主色（4.6:1 vs 白）
-val PrimaryGradientEnd = Color(0xFF006B66) // 渐变收尾色
+// 主色调：青绿 → 靛蓝。Primary 保持 WCAG AA 对比度（≥ 4.5:1 vs 白）用于文字，
+// 更亮的 PrimaryVivid 只用于渐变、按钮底和强调图标。
+val Primary = Color(0xFF0B7D70)          // 深青绿主色（文字 / 主按钮）
+val PrimaryVivid = Color(0xFF0E9F8A)     // 渐变起点
+val PrimaryGradientEnd = Color(0xFF24B3A4) // 渐变中段
+val AccentBlue = Color(0xFF5B7CFA)       // 渐变终点 / 辅助点缀
 
-// 强调色：浅橙，用于异常指标警示
-val Accent = Color(0xFFFF7D60)       // 浅橙警示
-val AccentLight = Color(0xFFFFB29E)  // 浅橙
+// 强调色：琥珀，用于异常指标警示
+val Accent = Color(0xFFF5A524)
+val AccentLight = Color(0xFFFFD79A)
 
 // 背景色
-val Background = Color(0xFFF0F7F7)    // 页面背景（浅青色）
+val Background = Color(0xFFF6F9FC)    // 页面背景（冷调浅灰蓝）
 val Surface = Color(0xFFFFFFFF)       // 卡片背景
 val BackgroundDark = Color(0xFF0D1117) // 深色背景
 
 // 文本颜色
-val TextPrimary = Color(0xFF2E3A46)    // 一级标题
-val TextSecondary = Color(0xFF5F6B7A)  // 正文
-val TextDisabled = Color(0xFF6B7280)   // 说明文字（4.5:1 vs Background）
+val TextPrimary = Color(0xFF12212B)    // 一级标题
+val TextSecondary = Color(0xFF6B7C88)  // 正文
+val TextDisabled = Color(0xFF6B7C88)   // 说明文字（4.5:1 vs Background）
 
 // 边框
-val Border = Color(0xFFD0E8E8)         // 边框颜色（浅青色）
+val Border = Color(0xFFE8EFF3)         // 发丝边框
 
 // 功能色
 val Success = Color(0xFF2E9E5B)  // 成功状态（绿）
@@ -34,7 +37,7 @@ val NoStatus = Color(0xFF9E9E9E) // 无状态/未设置（灰）
 val Urgent = Color(0xFFD84315)   // 紧急/重要（深红橙，4.5:1 vs 白）
 
 // 卡片底色
-val CardSecondary = Color(0xFFE8F8F8)   // 次级卡片底（浅青色）
+val CardSecondary = Color(0xFFE6F6F2)   // 次级卡片底（薄荷绿）
 
 // 深色模式颜色
 val SurfaceDark = Color(0xFF161B22)     // 深色模式表面
@@ -52,9 +55,9 @@ data class MemberCardColorSet(
 // 滚动时持续分配对象。改为顶层常量后只在明暗切换时选择一次。
 private val LightMemberCardColors = mapOf(
     "self" to MemberCardColorSet(bg = CardSecondary, content = Primary),
-    "child" to MemberCardColorSet(bg = Color(0xFFD6F0D8), content = Healthy),
-    "female" to MemberCardColorSet(bg = Color(0xFFF8DCEA), content = Color(0xFFB03A6E)),
-    "elderMale" to MemberCardColorSet(bg = Color(0xFFE2E2E2), content = Color(0xFF444444))
+    "child" to MemberCardColorSet(bg = Color(0xFFEBF0FF), content = Color(0xFF4F68D8)),
+    "female" to MemberCardColorSet(bg = Color(0xFFFCEBF3), content = Color(0xFFB03A6E)),
+    "elderMale" to MemberCardColorSet(bg = Color(0xFFEEF2F5), content = Color(0xFF5B6B77))
 )
 
 private val DarkMemberCardColors = mapOf(

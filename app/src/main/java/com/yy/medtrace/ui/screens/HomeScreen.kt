@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.InsertChart
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MedicalInformation
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
@@ -62,7 +64,11 @@ import com.yy.medtrace.ui.components.EmptyState
 import com.yy.medtrace.ui.components.EmptyHomeState
 import com.yy.medtrace.ui.theme.SectionTitle
 import com.yy.medtrace.ui.theme.AppShapes
+import com.yy.medtrace.ui.theme.PrimaryGradient
+import com.yy.medtrace.ui.theme.TipCard
+import com.yy.medtrace.ui.theme.dashedBorder
 import com.yy.medtrace.ui.theme.GradientTopBar
+import com.yy.medtrace.ui.state.SelectedMemberHolder
 import com.yy.medtrace.ui.theme.SoftElevation
 import com.yy.medtrace.ui.theme.cardContainerColor
 import com.yy.medtrace.ui.theme.computeAge
@@ -106,28 +112,6 @@ fun HomeScreen(
     val isElderlyMode = currentMode == UserMode.ELDERLY
 
     Scaffold(
-        topBar = {
-            GradientTopBar(
-                title = "医迹",
-                subtitle = uiState.todayLabel,
-                leadingContent = {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.Favorite,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            )
-        },
         floatingActionButton = {
             Box {
                 FloatingActionButton(
@@ -165,10 +149,102 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .statusBarsPadding()
                 .padding(horizontal = if (isElderlyMode) CardPaddingElderly else CardPadding),
             verticalArrangement = Arrangement.spacedBy(if (isElderlyMode) 16.dp else 12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            contentPadding = PaddingValues(bottom = 96.dp)
         ) {
+            // 顶部问候区：日期 + 问候语 + 头像，替代原「医迹」品牌顶栏
+            item {
+                val defaultMember = uiState.members.firstOrNull { it.id == SelectedMemberHolder.selectedMemberId.value }
+                    ?: uiState.members.firstOrNull()
+                val greeting = when (LocalTime.now().hour) {
+                    in 5..11 -> "早上好"
+                    in 12..17 -> "下午好"
+                    else -> "晚上好"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = uiState.todayLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = "$greeting，记录每一份关心",
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .clickable { navController.navigate(Screen.Profile.route) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = defaultMember?.name?.firstOrNull()?.toString() ?: "我",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+
+            // 健康概览：把家庭成员数、记录数、待办数收进一张渐变卡，填掉首页上半屏的空洞
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(AppShapes.large)
+                        .background(PrimaryGradient)
+                        .padding(if (isElderlyMode) 20.dp else 18.dp)
+                ) {
+                    // 柔光装饰
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 44.dp, y = (-56).dp)
+                            .size(150.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.10f))
+                    )
+                    Column {
+                        Text(
+                            text = "家庭健康档案",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.82f)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "${uiState.members.size} 位家人 · ${uiState.recentRecords.size} 条就诊记录",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.24f),
+                            modifier = Modifier.padding(vertical = 14.dp)
+                        )
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            HeroStat(count = "${uiState.members.size}", label = "家庭成员")
+                            HeroStat(count = "${uiState.recentRecords.size}", label = "就诊记录")
+                            HeroStat(count = "${uiState.pendingCount}", label = "待办提醒")
+                        }
+                    }
+                }
+            }
+
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -187,33 +263,39 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 val familyListState = rememberLazyListState()
-                Box {
-                    LazyRow(
-                        state = familyListState,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp)
-                    ) {
-                        items(uiState.members, key = { it.id }) { member ->
+                LazyRow(
+                    state = familyListState,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    contentPadding = PaddingValues(horizontal = 2.dp)
+                ) {
+                    items(uiState.members, key = { it.id }) { member ->
                         val (bg, content) = memberCardColors(member.relation, member.gender)
                         val age = remember(member.birthday) { computeAge(member.birthday) }
+                        val selected = member.id == SelectedMemberHolder.selectedMemberId.value
                         Card(
                             modifier = Modifier
-                                .width(if (isElderlyMode) 180.dp else 150.dp)
+                                .width(if (isElderlyMode) 168.dp else 140.dp)
+                                .height(if (isElderlyMode) 64.dp else 56.dp)
                                 .clickable { navController.navigate("member_detail/${member.id}") },
-                            shape = AppShapes.large,
-                            colors = CardDefaults.cardColors(containerColor = bg),
-                            elevation = CardDefaults.cardElevation(defaultElevation = SoftElevation)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
+                                    .fillMaxSize()
+                                    .padding(horizontal = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                                 MemberAvatar(
                                     member = member,
-                                    modifier = Modifier.size(if (isElderlyMode) 44.dp else 36.dp),
+                                    modifier = Modifier.size(if (isElderlyMode) 40.dp else 32.dp),
                                     fallbackBackground = content.copy(alpha = 0.18f),
                                     fallbackContent = content
                                 )
@@ -224,64 +306,123 @@ fun HomeScreen(
                                     Text(
                                         member.name,
                                         style = MaterialTheme.typography.titleSmall.copy(
-                                            fontSize = if (isElderlyMode) 18.sp else MaterialTheme.typography.titleSmall.fontSize
+                                            fontSize = if (isElderlyMode) 18.sp else 13.sp
                                         ),
-                                        color = content,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         stringResource(R.string.screen_home_member_info, member.relation, age ?: 0),
                                         style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = if (isElderlyMode) 14.sp else MaterialTheme.typography.bodySmall.fontSize
+                                            fontSize = if (isElderlyMode) 14.sp else 11.sp
                                         ),
-                                        color = content.copy(alpha = 0.7f),
-                                        maxLines = 1
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
                     }
-                    }
-                    if (familyListState.canScrollForward) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .width(12.dp)
-                                .fillMaxHeight()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background)
+                    if (!isElderlyMode) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .width(44.dp)
+                                    .height(56.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .dashedBorder(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                        1.dp,
+                                        RoundedCornerShape(14.dp)
                                     )
+                                    .clickable { navController.navigate("family") },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.Add,
+                                    contentDescription = stringResource(R.string.screen_home_family_manage),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
                                 )
-                        )
+                            }
+                        }
                     }
                 }
             }
 
             item {
-                SectionTitle(
-                    text = stringResource(R.string.screen_home_recent_reminders, uiState.pendingCount),
-                    fontSize = if (isElderlyMode) 20.sp else MaterialTheme.typography.titleMedium.fontSize
-                )
-                Spacer(Modifier.height(6.dp))
-                Card(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = AppShapes.large,
-                    colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                    elevation = CardDefaults.cardElevation(defaultElevation = SoftElevation)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
+                    SectionTitle(
+                        text = stringResource(R.string.screen_home_recent_reminders, uiState.pendingCount),
+                        fontSize = if (isElderlyMode) 20.sp else MaterialTheme.typography.titleMedium.fontSize
+                    )
+                    if (!isElderlyMode) {
+                        TextButton(onClick = { navController.navigate(Screen.Reminders.route) }) {
+                            Text("查看全部 ›")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                if (uiState.todos.isEmpty()) {
+                    // 内嵌空状态行：不再占一整张卡，只提示下一步
+                    val shape = RoundedCornerShape(14.dp)
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .clip(shape)
+                            .background(cardContainerColor())
+                            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (uiState.todos.isEmpty()) {
-                            EmptyHomeState(
-                                onAdd = { showAddTodoDialog = true }
+                        Icon(
+                            Icons.Default.DateRange,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "今日暂无待办提醒",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.clickable { showAddTodoDialog = true }
+                        ) {
+                            Text(
+                                text = "+ 添加",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
-                        } else {
+                        }
+                    }
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.large,
+                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        elevation = CardDefaults.cardElevation(defaultElevation = SoftElevation)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             val memberMap = remember(uiState.members) {
                                 uiState.members.associateBy { it.id }
                             }
@@ -339,38 +480,105 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = AppShapes.large,
-                        colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
-                        elevation = CardDefaults.cardElevation(defaultElevation = SoftElevation)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            // 每位家人最近一次就诊，点击直达该成员详情；未归属记录（patientId=0）回落到记录页
-                            uiState.recentRecords.forEachIndexed { idx, record ->
-                                if (idx > 0) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // 每位家人最近一次就诊，点击进入就诊详情
+                        uiState.recentRecords.forEach { record ->
+                            val member = uiState.members.find { it.id == record.patientId }
+                            val timeAgo = rememberTimeAgo(record.onsetTime)
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { navController.navigate("record_detail/${record.id}") },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (member != null) {
+                                            val (bg, content) = memberCardColors(member.relation, member.gender)
+                                            MemberAvatar(
+                                                member = member,
+                                                size = 36.dp,
+                                                fallbackBackground = content.copy(alpha = 0.18f),
+                                                fallbackContent = content
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = member?.name ?: record.patientName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                text = record.diagnosis,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Text(
+                                            text = timeAgo,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.height(12.dp))
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                }
-                                val hasMember = uiState.members.any { it.id == record.patientId }
-                                RecentRecordItem(
-                                    record = record,
-                                    members = uiState.members,
-                                    onClick = {
-                                        if (hasMember) {
-                                            navController.navigate("member_detail/${record.patientId}")
-                                        } else {
-                                            navController.navigate("medical_records")
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.LocalHospital,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = record.hospital.ifBlank { "未填写医院" },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (record.medItems.isNotEmpty()) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.primaryContainer
+                                            ) {
+                                                Text(
+                                                    text = "${record.medItems.size} 种药品",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                )
+                                            }
                                         }
                                     }
-                                )
+                                }
                             }
                         }
                     }
+                }
+            }
+
+            if (!isElderlyMode) {
+                item {
+                    TipCard(
+                        title = "记录小提示",
+                        text = "就诊后 24 小时内补录，用药与复查信息更完整，提醒也会自动生成。"
+                    )
                 }
             }
 
@@ -749,4 +957,22 @@ private fun RepeatPickerDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.screen_home_cancel)) }
         }
     )
+}
+
+@Composable
+private fun RowScope.HeroStat(count: String, label: String) {
+    Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = count,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.78f)
+        )
+    }
 }

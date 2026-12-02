@@ -361,6 +361,8 @@
 
     <!-- ProfileScreen -->
     <string name="profile_title">我的</string>
+    <string name="profile_group_common">常用功能</string>
+    <string name="profile_group_about">关于与协议</string>
     <string name="profile_default_name">我的医迹</string>
     <string name="profile_stat_records">就诊记录</string>
     <string name="profile_stat_members">家庭成员</string>

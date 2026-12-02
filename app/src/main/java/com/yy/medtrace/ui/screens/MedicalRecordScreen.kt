@@ -1,44 +1,48 @@
 package com.yy.medtrace.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.yy.medtrace.R
+import com.yy.medtrace.data.model.FamilyMember
 import com.yy.medtrace.data.model.MedicalRecord
 import com.yy.medtrace.data.settings.UserMode
 import com.yy.medtrace.ui.components.AddRecordBottomSheet
 import com.yy.medtrace.ui.components.EmptyState
-import com.yy.medtrace.ui.components.MedicalRecordCard
-import com.yy.medtrace.ui.components.SectionHeader
-import com.yy.medtrace.ui.theme.AppShapes
-import com.yy.medtrace.ui.theme.CardPadding
-import com.yy.medtrace.ui.theme.CardPaddingElderly
-import com.yy.medtrace.ui.theme.GradientTopBar
-import com.yy.medtrace.ui.theme.ScreenHorizontalPadding
-import com.yy.medtrace.ui.theme.ScreenHorizontalPaddingElderly
-import com.yy.medtrace.ui.theme.appCardElevation
+import com.yy.medtrace.ui.theme.PageHeader
+import com.yy.medtrace.ui.theme.TipCard
 import com.yy.medtrace.ui.theme.cardContainerColor
+import com.yy.medtrace.ui.theme.computeAge
+import com.yy.medtrace.ui.theme.memberCardColors
+import com.yy.medtrace.ui.components.MemberAvatar
 import com.yy.medtrace.viewmodel.MedicalRecordViewModel
-import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,17 +52,15 @@ fun MedicalRecordScreen(
     navController: NavController,
     userModeStore: com.yy.medtrace.data.settings.UserModeStore
 ) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
-    var pendingDelete by remember { mutableStateOf<MedicalRecord?>(null) }
     var showAddRecordSheet by remember { mutableStateOf(false) }
+    var filterMemberId by remember { mutableStateOf<Long?>(null) }
 
     val currentMode by userModeStore.currentMode.collectAsState()
     val isElderlyMode = currentMode == UserMode.ELDERLY
 
     // 就诊只记录到日期，不展示时分
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd") }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy 年 M 月 d 日") }
 
     // 「记录」页展示所有人的记录：memberId = null 走全量查询（不按成员过滤）。
     LaunchedEffect(Unit) {
@@ -66,32 +68,17 @@ fun MedicalRecordScreen(
         viewModel.loadRecords(memberId = null)
     }
 
-    Scaffold(
-        topBar = {
-            GradientTopBar(
-                title = stringResource(R.string.medical_record_title),
-                subtitle = if (uiState.records.isNotEmpty()) {
-                    stringResource(R.string.medical_record_subtitle_count, uiState.records.size)
-                } else null,
-                actions = {
-                    IconButton(onClick = { showAddRecordSheet = true }) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = stringResource(R.string.medical_record_cd_add),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    val sortedRecords = remember(uiState.records) {
+        uiState.records.sortedByDescending { it.onsetTime }
+    }
+    val filteredRecords = remember(sortedRecords, filterMemberId) {
+        val id = filterMemberId
+        if (id == null) sortedRecords else sortedRecords.filter { it.patientId == id }
+    }
+
+    Scaffold { padding ->
         val listState = rememberLazyListState()
         val isRefreshing by viewModel.isRefreshing.collectAsState()
-        // 统一按就诊时间倒序（最新的排最前）。记录再多也会在滚动到底部时通过
-        // loadMore() 增量加载，排序随之覆盖完整数据集。
-        val sortedRecords = remember(uiState.records) {
-            uiState.records.sortedByDescending { it.onsetTime }
-        }
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -102,17 +89,62 @@ fun MedicalRecordScreen(
         ) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
                 contentPadding = PaddingValues(
-                    if (isElderlyMode) ScreenHorizontalPaddingElderly else ScreenHorizontalPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(
-                    if (isElderlyMode) CardPaddingElderly else CardPadding
-                ),
+                    start = if (isElderlyMode) 20.dp else 16.dp,
+                    end = if (isElderlyMode) 20.dp else 16.dp,
+                    bottom = 24.dp
+                )
             ) {
-            when {
-                uiState.isLoading -> {
-                    item {
+                item(key = "header") {
+                    PageHeader(
+                        title = stringResource(R.string.medical_record_title),
+                        subtitle = if (uiState.records.isEmpty()) {
+                            stringResource(R.string.medical_record_subtitle_count, 0)
+                        } else {
+                            "共 ${uiState.records.size} 条记录 · 按时间倒序"
+                        },
+                        titleStyle = MaterialTheme.typography.titleLarge,
+                        action = {
+                            IconButton(onClick = { showAddRecordSheet = true }) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.medical_record_cd_add),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    )
+                }
+
+                if (uiState.members.isNotEmpty() && !isElderlyMode) {
+                    item(key = "filters") {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 6.dp)
+                        ) {
+                            item {
+                                MemberFilterChip(
+                                    label = "全部 ${uiState.records.size}",
+                                    selected = filterMemberId == null,
+                                    onClick = { filterMemberId = null }
+                                )
+                            }
+                            items(uiState.members, key = { "chip_${it.id}" }) { member ->
+                                MemberFilterChip(
+                                    label = member.name,
+                                    selected = filterMemberId == member.id,
+                                    onClick = { filterMemberId = member.id }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                when {
+                    uiState.isLoading -> item {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -120,10 +152,8 @@ fun MedicalRecordScreen(
                             contentAlignment = Alignment.Center
                         ) { CircularProgressIndicator() }
                     }
-                }
 
-                uiState.error != null -> {
-                    item {
+                    uiState.error != null -> item {
                         Box(
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.Center
@@ -137,10 +167,8 @@ fun MedicalRecordScreen(
                             )
                         }
                     }
-                }
 
-                uiState.records.isEmpty() -> {
-                    item {
+                    filteredRecords.isEmpty() -> item {
                         EmptyState(
                             icon = Icons.Default.MedicalServices,
                             title = stringResource(R.string.medical_record_empty_no_records_all),
@@ -148,54 +176,47 @@ fun MedicalRecordScreen(
                             modifier = Modifier.padding(top = 32.dp)
                         )
                     }
-                }
 
-                else -> {
-                    // 分区标题：与「提醒」页保持一致的结构（图标 + 标题 + 数量徽标）
-                    item {
-                        SectionHeader(
-                            icon = Icons.Default.MedicalServices,
-                            title = stringResource(R.string.medical_record_all_title),
-                            count = uiState.records.size
-                        )
-                    }
+                    else -> {
+                        items(filteredRecords, key = { it.id }) { record ->
+                            TimelineRecordItem(
+                                record = record,
+                                member = uiState.members.find { it.id == record.patientId },
+                                dateFormatter = dateFormatter,
+                                onClick = { navController.navigate("record_detail/${record.id}") }
+                            )
+                        }
 
-                    items(sortedRecords, key = { it.id }) { record ->
-                        MedicalRecordCard(
-                            record = record,
-                            dateFormatter = dateFormatter,
-                            onEdit = { navController.navigate("add_record/${record.id}") },
-                            onDelete = { pendingDelete = record }
-                        )
-                    }
+                        item(key = "end") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (uiState.isLoadingMore) {
+                                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                } else if (!uiState.hasMore) {
+                                    Text(
+                                        "— 已加载全部 ${uiState.records.size} 条记录 —",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
 
-                    // 分页状态：加载中 / 已全部加载
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            when {
-                                uiState.isLoadingMore -> CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp)
-                                )
-
-                                !uiState.hasMore -> Text(
-                                    stringResource(
-                                        R.string.medical_record_all_loaded,
-                                        uiState.records.size
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                        item(key = "tip") {
+                            if (!isElderlyMode) {
+                                TipCard(
+                                    title = "把每次就诊串成时间线",
+                                    text = "同类症状的就诊记录会自动聚合，方便复盘病情变化。"
                                 )
                             }
                         }
                     }
                 }
             }
-        }
         }
 
         // 滚动到底部附近时加载下一页
@@ -229,37 +250,163 @@ fun MedicalRecordScreen(
             members = uiState.members
         )
     }
+}
 
-    pendingDelete?.let { record ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.medical_record_dialog_delete_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.medical_record_dialog_delete_message,
-                        record.diagnosis
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteRecord(record)
-                    pendingDelete = null
-                }) { Text(stringResource(R.string.btn_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(R.string.btn_cancel))
-                }
-            }
+@Composable
+private fun MemberFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = CircleShape,
+        color = if (selected) MaterialTheme.colorScheme.primary else cardContainerColor(),
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+        )
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
         )
     }
 }
 
-private fun LocalDate?.atStartOfDayMillis(): Long? =
-    this?.atStartOfDay()?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+/**
+ * 时间线记录卡：左侧竖轴 + 日期标签 + 内容卡，替代原来的折叠列表卡。
+ */
+@Composable
+private fun TimelineRecordItem(
+    record: MedicalRecord,
+    member: FamilyMember?,
+    dateFormatter: DateTimeFormatter,
+    onClick: () -> Unit
+) {
+    val timeAgo = rememberTimeAgo(record.onsetTime)
+    val railColor = Color(0xFFDDE8E6)
 
-private fun LocalDate?.atEndOfDayMillis(): Long? =
-    this?.atTime(23, 59, 59)?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+        // 竖轴 + 节点圆点
+        Box(
+            modifier = Modifier
+                .width(20.dp)
+                .fillMaxHeight()
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 14.dp)
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(railColor)
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 30.dp, start = 1.dp)
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+        }
 
+        Column(modifier = Modifier.padding(bottom = 14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 8.dp)
+            ) {
+                Icon(
+                    Icons.Default.DateRange,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = record.onsetTime.format(dateFormatter),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClick),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = cardContainerColor()),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = record.diagnosis.ifBlank { "未填写诊断" },
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = memberSummary(member, record.patientName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 5.dp)
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.LocalHospital,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = record.hospital.ifBlank { "未填写医院" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (record.medItems.isNotEmpty()) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = "${record.medItems.size} 种药品",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = timeAgo,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "高奕扬 · 儿子 11 岁"；成员已删除时退回记录里存的姓名。 */
+private fun memberSummary(member: FamilyMember?, patientName: String): String {
+    if (member == null) return patientName
+    val age = computeAge(member.birthday)
+    val relation = member.relation.ifBlank { "家人" }
+    return if (age != null) "${member.name} · $relation $age 岁" else "${member.name} · $relation"
+}
